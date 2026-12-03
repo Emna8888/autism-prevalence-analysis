@@ -1,0 +1,9 @@
+
+# Project-specific
+data/*
+!data/.gitkeep
+.env
+venv/
+__pycache__/
+*.pkl
+*.joblib

@@ -1,0 +1,10 @@
+streamlit
+pandas
+sqlalchemy
+psycopg2-binary
+pygrametl
+plotly
+openpyxl
+scikit-learn
+atoti
+python-dotenv
