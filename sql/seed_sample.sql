@@ -6,8 +6,10 @@ INSERT INTO dim_geography (country, area, region, continent) VALUES
  ('USA','Wisconsin','Northern America','North America'),
  ('Japan','Fukushima','Eastern Asia','Asia');
 
-INSERT INTO dim_method (case_identification_method) VALUES ('survey (multi-stage)'),('health records');
-INSERT INTO dim_criterion (case_criterion) VALUES ('Kanner'),('DSM-IV');
+INSERT INTO dim_method (case_identification_method, method_group) VALUES
+ ('survey (multi-stage)','Survey'),('health records','Health records');
+INSERT INTO dim_criterion (case_criterion, criterion_group) VALUES
+ ('Kanner','Kanner/Rutter'),('DSM-IV','DSM');
 INSERT INTO dim_age_group (age_min, age_max, age_band) VALUES (8,10,'6-11'),(2,12,'0-12');
 
 INSERT INTO dim_study (author, title, publication_link, autism_types_included) VALUES
