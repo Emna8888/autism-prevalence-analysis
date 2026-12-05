@@ -21,14 +21,16 @@ Note: prevalence is not additive (average it, or recompute cases / sample_size *
 |---|---|
 | dim_date (year grain) | date_key PK, year, decade |
 | dim_geography | geography_key PK, country, area, region, continent |
-| dim_method | method_key PK, case_identification_method |
-| dim_criterion | criterion_key PK, case_criterion |
+| dim_method | method_key PK, case_identification_method, method_group |
+| dim_criterion | criterion_key PK, case_criterion, criterion_group |
 | dim_age_group | age_group_key PK, age_min, age_max, age_band |
 | dim_study | study_key PK, author, title, publication_link, autism_types_included |
 
 ## Hierarchies
 - Time: decade -> year
 - Geography: continent -> region -> country -> area
+- Method: method_group -> case_identification_method
+- Criterion: criterion_group -> case_criterion
 
 ## Second source (multi-source bonus)
 Small country -> region/continent lookup file (feeds dim_geography).

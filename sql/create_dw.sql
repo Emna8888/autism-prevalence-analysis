@@ -26,12 +26,14 @@ CREATE TABLE dim_geography (
 
 CREATE TABLE dim_method (
     method_key                   SERIAL PRIMARY KEY,
-    case_identification_method   VARCHAR(255) NOT NULL UNIQUE
+    case_identification_method   VARCHAR(255) NOT NULL UNIQUE,
+    method_group                 VARCHAR(50)
 );
 
 CREATE TABLE dim_criterion (
-    criterion_key  SERIAL PRIMARY KEY,
-    case_criterion VARCHAR(255) NOT NULL UNIQUE
+    criterion_key    SERIAL PRIMARY KEY,
+    case_criterion   VARCHAR(255) NOT NULL UNIQUE,
+    criterion_group  VARCHAR(50)
 );
 
 CREATE TABLE dim_age_group (

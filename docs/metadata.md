@@ -1,104 +1,126 @@
-# Métadonnées — Autism Prevalence Analysis
+# Dictionnaire de métadonnées — Data Warehouse `autism_dw`
 
-## 1. Présentation du jeu de données
+Sujet : prévalence du trouble du spectre de l'autisme (TSA/ASD) dans la littérature scientifique.
+Source : fichier `Projet1.xlsx` (études de prévalence), chargé par l'ETL dans PostgreSQL.
 
-Le projet analyse des études scientifiques portant sur la prévalence des troubles du spectre de l’autisme (TSA).
+**Grain** : une ligne de `fact_prevalence` = une étude de prévalence publiée.
+**Schéma** : étoile (une table de faits, six dimensions).
+**Légende** : PK = clé primaire, FK = clé étrangère. Les types texte sont à confirmer avec `sql/create_dw.sql`.
+Les exemples proviennent du fichier source (étude de Lotter, 1966, Angleterre).
 
-**Source principale :** `Projet1.xlsx`
+---
 
-**Unité d’observation :** une étude publiée sur la prévalence des TSA.
+## 1. Table de faits : `fact_prevalence`
 
-**Période couverte par les années de publication :** 1966–2020, selon l’exploration initiale du fichier source.
+| Colonne | Type | Clé | Description | Exemple |
+|---|---|---|---|---|
+| prevalence_key | SERIAL | PK | Identifiant technique unique de la ligne de faits | 1 |
+| study_key | INT | FK → dim_study | Étude concernée | 1 |
+| geography_key | INT | FK → dim_geography | Lieu de l'étude | 1 |
+| method_key | INT | FK → dim_method | Méthode d'identification des cas | 1 |
+| criterion_key | INT | FK → dim_criterion | Critère diagnostique utilisé | 1 |
+| age_group_key | INT | FK → dim_age_group | Tranche d'âge étudiée | 1 |
+| publication_year_key | INT | FK → dim_date | Année de publication (rôle 1 de dim_date) | 1966 |
+| study_start_year_key | INT | FK → dim_date | Année de début de l'étude (rôle 2) | 1964 |
+| study_end_year_key | INT | FK → dim_date | Année de fin de l'étude (rôle 3) | 1964 |
+| sample_size | INT | | Taille de l'échantillon (personnes examinées) | 78000 |
+| number_of_cases | INT | | Nombre de cas de TSA identifiés | 35 |
+| asd_prevalence_per_1000 | NUMERIC | | Prévalence estimée pour 1 000 personnes | 0.45 |
+| ci_lower | NUMERIC | | Borne inférieure de l'intervalle de confiance | 0.32 |
+| ci_upper | NUMERIC | | Borne supérieure de l'intervalle de confiance | 0.62 |
+| male_female_ratio | NUMERIC | | Rapport garçons / filles | 2.6 |
+| iq_below_70_pct | NUMERIC | | % de cas avec un QI inférieur à 70 | 84 |
+| adaptive_below_70_pct | NUMERIC | | % de cas avec un score adaptatif inférieur à 70 | — |
+| non_verbal_pct | NUMERIC | | % de cas non verbaux ou minimalement verbaux | — |
+| diagnosis_mean_age_months | NUMERIC | | Âge moyen au diagnostic (en mois) | — |
+| diagnosis_median_age_months | NUMERIC | | Âge médian au diagnostic (en mois) | — |
 
-Le nombre exact d’études chargées dans le Data Warehouse devra être confirmé après l’exécution complète de l’ETL.
+**Mesures** : sample_size, number_of_cases, asd_prevalence_per_1000, ci_lower, ci_upper, male_female_ratio, iq_below_70_pct, adaptive_below_70_pct, non_verbal_pct, diagnosis_mean_age_months, diagnosis_median_age_months.
 
-## 2. Architecture des données
+**Valeurs manquantes** : beaucoup de mesures sont vides dans la source (par exemple adaptive_below_70_pct est absent dans 191 études sur 192). Elles sont conservées à NULL et jamais remplacées par des valeurs inventées.
 
-Le traitement prévu suit cette chaîne :
+---
 
-1. Extraction des données depuis le fichier Excel.
-2. Nettoyage et standardisation des données.
-3. Chargement des dimensions du Data Warehouse.
-4. Chargement de la table de faits `fact_prevalence`.
-5. Exploitation des données dans l’application Streamlit.
+## 2. Dimensions
 
-Le Data Warehouse utilise un modèle dimensionnel en étoile.
+### `dim_date` (grain : année)
 
-## 3. Table de faits : `fact_prevalence`
+| Colonne | Type | Clé | Description | Exemple |
+|---|---|---|---|---|
+| date_key | INT | PK | Identifiant de l'année | 1966 |
+| year | INT | | Année | 1966 |
+| decade | INT | | Décennie de l'année | 1960 |
 
-**Grain :** une ligne par étude de prévalence publiée.
+Table à rôles multiples : elle sert trois fois (publication, début d'étude, fin d'étude).
+Hiérarchie : décennie → année.
 
-| Attribut | Description |
-|---|---|
-| `prevalence_key` | Identifiant technique de la ligne de faits |
-| `study_key` | Référence à l’étude scientifique |
-| `geography_key` | Référence à la zone géographique |
-| `method_key` | Référence à la méthode d’identification des cas |
-| `criterion_key` | Référence au critère de définition des cas |
-| `age_group_key` | Référence au groupe d’âge |
-| `publication_year_key` | Référence à l’année de publication |
-| `study_start_year_key` | Référence à l’année de début de l’étude |
-| `study_end_year_key` | Référence à l’année de fin de l’étude |
-| `sample_size` | Taille de l’échantillon |
-| `number_of_cases` | Nombre de cas identifiés |
-| `asd_prevalence_per_1000` | Prévalence estimée pour 1 000 personnes |
-| `ci_lower`, `ci_upper` | Bornes inférieure et supérieure de l’intervalle de confiance |
-| `male_female_ratio` | Ratio entre les sexes masculin et féminin |
-| `iq_below_70_pct` | Pourcentage de personnes avec un QI inférieur à 70 |
-| `adaptive_below_70_pct` | Pourcentage associé au score adaptatif inférieur à 70 |
-| `non_verbal_pct` | Pourcentage de personnes non verbales |
-| `diagnosis_mean_age_months` | Âge moyen au diagnostic, en mois |
-| `diagnosis_median_age_months` | Âge médian au diagnostic, en mois |
+### `dim_geography`
 
-Les mesures relatives au QI, au comportement adaptatif, au langage et à l’âge au diagnostic peuvent être manquantes selon les études.
+| Colonne | Type | Clé | Description | Exemple |
+|---|---|---|---|---|
+| geography_key | INT | PK | Identifiant du lieu | 1 |
+| country | TEXT | | Pays | England |
+| area | TEXT | | Zone ou région étudiée dans le pays | County of Middlesex |
+| region | TEXT | | Région du monde (fichier de correspondance, deuxième source) | Europe du Nord |
+| continent | TEXT | | Continent (fichier de correspondance, deuxième source) | Europe |
 
-## 4. Dimensions
+Hiérarchie : continent → région → pays → zone.
 
-| Dimension | Informations décrites |
-|---|---|
-| `dim_date` | Année et décennie |
-| `dim_geography` | Pays, zone, région et continent |
-| `dim_method` | Méthode d’identification des cas |
-| `dim_criterion` | Critère de définition des cas |
-| `dim_age_group` | Âges minimum et maximum, catégorie d’âge |
-| `dim_study` | Auteur, titre, lien de publication et types d’autisme inclus |
+### `dim_method`
 
-La dimension `dim_date` est utilisée selon trois rôles : publication, début de l’étude et fin de l’étude.
+| Colonne | Type | Clé | Description | Exemple |
+|---|---|---|---|---|
+| method_key | INT | PK | Identifiant de la méthode | 1 |
+| case_identification_method | TEXT | | Méthode utilisée pour identifier les cas | survey (mail); health records |
 
-## 5. Hiérarchies analytiques
+### `dim_criterion`
 
-- **Temps :** décennie → année.
-- **Géographie :** continent → région → pays → zone.
+| Colonne | Type | Clé | Description | Exemple |
+|---|---|---|---|---|
+| criterion_key | INT | PK | Identifiant du critère | 1 |
+| case_criterion | TEXT | | Critère ou classification diagnostique | Kanner |
 
-Ces hiérarchies facilitent les analyses OLAP, les comparaisons géographiques et l’évolution temporelle de la prévalence.
+### `dim_age_group`
 
-## 6. Indicateurs et précautions d’interprétation
+| Colonne | Type | Clé | Description | Exemple |
+|---|---|---|---|---|
+| age_group_key | INT | PK | Identifiant de la tranche d'âge | 1 |
+| age_min | INT | | Âge minimum (en années) | 8 |
+| age_max | INT | | Âge maximum (en années) | 10 |
+| age_band | TEXT | | Libellé de la tranche d'âge | 8 to 10 |
 
-Les principaux indicateurs sont :
+### `dim_study`
 
-- nombre d’études ;
-- prévalence moyenne estimée pour 1 000 personnes ;
-- répartition des études par pays, méthode et année ;
-- distribution des estimations de prévalence ;
-- détection de valeurs atypiques à examiner.
+| Colonne | Type | Clé | Description | Exemple |
+|---|---|---|---|---|
+| study_key | INT | PK | Identifiant de l'étude | 1 |
+| author | TEXT | | Auteur(s) de la publication | Lotter |
+| title | TEXT | | Titre de la publication | Epidemiology of Autistic Conditions in Young Children |
+| publication_link | TEXT | | Lien vers la publication | https://link.springer.com/article/10.1007/BF00584048 |
+| autism_types_included | TEXT | | Types d'autisme inclus dans l'étude | autistic conditions |
 
-La prévalence est une mesure non additive : il ne faut pas additionner les prévalences de plusieurs études. Pour calculer une prévalence globale à partir de données compatibles, on peut utiliser le rapport entre le nombre total de cas et la taille totale des échantillons, multiplié par 1 000. Cette méthode exige de vérifier que les populations et les périodes ne se chevauchent pas de manière problématique.
+---
 
-Une valeur atypique ne signifie pas nécessairement qu’une étude est erronée. Elle doit être examinée dans son contexte scientifique.
+## 3. Relations
 
-## 7. Source complémentaire
+| Table de faits | Clé étrangère | Dimension | Clé primaire |
+|---|---|---|---|
+| fact_prevalence | study_key | dim_study | study_key |
+| fact_prevalence | geography_key | dim_geography | geography_key |
+| fact_prevalence | method_key | dim_method | method_key |
+| fact_prevalence | criterion_key | dim_criterion | criterion_key |
+| fact_prevalence | age_group_key | dim_age_group | age_group_key |
+| fact_prevalence | publication_year_key | dim_date | date_key |
+| fact_prevalence | study_start_year_key | dim_date | date_key |
+| fact_prevalence | study_end_year_key | dim_date | date_key |
 
-Une table de correspondance géographique peut être utilisée pour enrichir les pays avec leur région et leur continent. Son utilisation effective doit être confirmée dans le processus ETL.
+## 4. Hiérarchies (pour le drill-down OLAP)
 
-## 8. Limites des données
+- **Temps** : décennie → année.
+- **Géographie** : continent → région → pays → zone.
 
-- Des valeurs peuvent être absentes pour certaines variables.
-- Les méthodes de diagnostic et les critères de sélection varient selon les études.
-- Les estimations peuvent différer selon les populations, les périodes et les méthodes.
-- Les résultats statistiques et les anomalies détectées doivent être interprétés comme des éléments d’analyse, et non comme des conclusions médicales.
+## 5. Règles d'analyse
 
-## 9. État de validation
-
-La structure logique du modèle dimensionnel est documentée dans `schema_notes.md`.
-
-Le nombre final d’études chargées, la qualité des données après nettoyage et la correspondance entre les données sources et le Data Warehouse doivent être vérifiés après le chargement complet de l’ETL.
+- **La prévalence n'est pas additive.** On calcule sa moyenne, ou on recalcule `number_of_cases / sample_size * 1000`. On ne l'additionne jamais.
+- Les études utilisent des méthodes, des critères et des populations différents. Les comparaisons entre pays ou entre années sont descriptives et ne prouvent pas une évolution réelle de la prévalence.
+- Les valeurs incohérentes de la source (par exemple une prévalence en dehors de son intervalle de confiance) sont signalées, pas corrigées automatiquement.
