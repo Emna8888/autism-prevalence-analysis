@@ -1,0 +1,53 @@
+erDiagram
+  dim_study ||--o{ fact_prevalence : study_key
+  dim_geography ||--o{ fact_prevalence : geography_key
+  dim_method ||--o{ fact_prevalence : method_key
+  dim_criterion ||--o{ fact_prevalence : criterion_key
+  dim_age_group ||--o{ fact_prevalence : age_group_key
+  dim_date ||--o{ fact_prevalence : "publication_year_key"
+  dim_date ||--o{ fact_prevalence : "study_start_year_key"
+  dim_date ||--o{ fact_prevalence : "study_end_year_key"
+
+  fact_prevalence {
+    int prevalence_key PK
+    int study_key FK
+    int geography_key FK
+    int method_key FK
+    int criterion_key FK
+    int age_group_key FK
+    int publication_year_key FK
+    int study_start_year_key FK
+    int study_end_year_key FK
+    int sample_size
+    int number_of_cases
+    numeric asd_prevalence_per_1000
+    numeric ci_lower
+    numeric ci_upper
+    numeric male_female_ratio
+    numeric iq_below_70_pct
+    numeric adaptive_below_70_pct
+    numeric non_verbal_pct
+    numeric diagnosis_mean_age_months
+    numeric diagnosis_median_age_months
+  }
+  dim_date { int date_key PK
+    int year
+    int decade }
+  dim_geography { int geography_key PK
+    text country
+    text area
+    text region
+    text continent }
+  dim_method { int method_key PK
+    text case_identification_method }
+  dim_criterion { int criterion_key PK
+    text case_criterion }
+  dim_age_group { int age_group_key PK
+    int age_min
+    int age_max
+    text age_band }
+  dim_study { int study_key PK
+    text author
+    text title
+    text publication_link
+    text autism_types_included }
