@@ -18,7 +18,7 @@ CREATE TABLE dim_date (
 CREATE TABLE dim_geography (
     geography_key SERIAL PRIMARY KEY,
     country       VARCHAR(100) NOT NULL,
-    area          VARCHAR(255),
+    area          TEXT,
     region        VARCHAR(100),
     continent     VARCHAR(50),
     UNIQUE (country, area)
@@ -26,13 +26,13 @@ CREATE TABLE dim_geography (
 
 CREATE TABLE dim_method (
     method_key                   SERIAL PRIMARY KEY,
-    case_identification_method   VARCHAR(255) NOT NULL UNIQUE,
+    case_identification_method   TEXT NOT NULL UNIQUE,
     method_group                 VARCHAR(50)
 );
 
 CREATE TABLE dim_criterion (
     criterion_key    SERIAL PRIMARY KEY,
-    case_criterion   VARCHAR(255) NOT NULL UNIQUE,
+    case_criterion   TEXT NOT NULL UNIQUE,
     criterion_group  VARCHAR(50)
 );
 
@@ -46,7 +46,7 @@ CREATE TABLE dim_age_group (
 
 CREATE TABLE dim_study (
     study_key             SERIAL PRIMARY KEY,
-    author                VARCHAR(255) NOT NULL,
+    author                TEXT NOT NULL,
     title                 TEXT NOT NULL,
     publication_link      TEXT,
     autism_types_included TEXT,
