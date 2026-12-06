@@ -3,6 +3,7 @@ import pandas as pd
 import plotly.express as px
 
 from core.data_loader import load_dw_data
+from core.dashboard_extra import chart_by_decade, extra_kpis
 
 st.set_page_config(page_title="Dashboard", layout="wide")
 st.title("📊 Autism Prevalence Dashboard")
@@ -141,7 +142,9 @@ col3.metric(
     "Prévalence moyenne / 1 000",
     f"{prevalence_mean:.2f}" if pd.notna(prevalence_mean) else "N/A"
 )
-
+extra = extra_kpis(filtered_df)
+for column, (label, value) in zip(st.columns(len(extra)), extra):
+    column.metric(label, value)
 if filtered_df.empty:
     st.warning(
         "Aucune étude ne correspond aux filtres sélectionnés. "
@@ -283,7 +286,18 @@ if not method_df.empty:
     )
 
     st.plotly_chart(fig_method, use_container_width=True)
+# --------------------------------------------------
+# 7. DISTRIBUTION PAR DÉCENNIE
+# --------------------------------------------------
+st.subheader("4. Distribution de la prévalence par décennie")
 
+fig_decade = chart_by_decade(filtered_df)
+if fig_decade is not None:
+    st.plotly_chart(fig_decade, use_container_width=True)
+    st.caption("Chaque point est une étude ; la boîte résume la médiane et la dispersion de la décennie.")
+else:
+    st.info("Aucune donnée disponible pour la distribution par décennie.")
+    
 st.caption(
     "Source : Data Warehouse PostgreSQL. "
     "Les estimations de prévalence sont des mesures non additives ; "
