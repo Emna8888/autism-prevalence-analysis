@@ -202,7 +202,7 @@ def transform_row(r, region_of, continent_of, warnings):
 
 
 # ---------------------------------------------------------------- main ETL
-def run_etl(engine, source_paths, progress_cb=None):
+def _run_etl_core(engine, source_paths, progress_cb=None):
     """Load the data warehouse. Returns dict(status, rows_per_table, errors, warnings, log, duration_s)."""
     t0 = time.time()
     logs, errors, warnings = [], [], []
@@ -325,6 +325,56 @@ def run_etl(engine, source_paths, progress_cb=None):
             "warnings": sorted(set(warnings)), "log": logs, "duration_s": round(time.time() - t0, 2)}
 
 
+from datetime import datetime
+
+from sqlalchemy import text
+
+LOG_DDL = """
+CREATE TABLE IF NOT EXISTS etl_run_log (
+    run_id         SERIAL PRIMARY KEY,
+    started_at     TIMESTAMP NOT NULL,
+    status         VARCHAR(20) NOT NULL,
+    duration_s     NUMERIC(8,2),
+    studies_loaded INT,
+    skipped_rows   INT,
+    warnings       INT,
+    sources        TEXT
+)"""
+
+
+def _log_run(engine, started_at, report, source_paths):
+    """Save one line in etl_run_log. Never raises: logging must not break the ETL."""
+    try:
+        with engine.begin() as conn:
+            conn.execute(text(LOG_DDL))
+            conn.execute(text(
+                "INSERT INTO etl_run_log (started_at, status, duration_s, studies_loaded, "
+                "skipped_rows, warnings, sources) VALUES (:s, :st, :d, :n, :e, :w, :src)"),
+                {"s": started_at, "st": report["status"], "d": report["duration_s"],
+                 "n": report["rows_per_table"].get("fact_prevalence", 0),
+                 "e": len(report["errors"]), "w": len(report["warnings"]),
+                 "src": ", ".join(Path(str(p)).name for p in source_paths)})
+    except Exception as e:
+        log.warning("Could not write ETL history: %s", e)
+
+
+def get_history(engine, limit=20):
+    """Last ETL runs as a DataFrame (empty if there is no run yet)."""
+    try:
+        with engine.connect() as conn:
+            return pd.read_sql(
+                text("SELECT started_at, status, duration_s, studies_loaded, skipped_rows, warnings, sources "
+                     "FROM etl_run_log ORDER BY run_id DESC LIMIT :n"), conn, params={"n": limit})
+    except Exception:
+        return pd.DataFrame()
+
+
+def run_etl(engine, source_paths, progress_cb=None):
+    """Contract function: run the ETL and record the run in the history table."""
+    started_at = datetime.now()
+    report = _run_etl_core(engine, source_paths, progress_cb)
+    _log_run(engine, started_at, report, source_paths)
+    return report
 if __name__ == "__main__":
     from dotenv import load_dotenv
     from sqlalchemy import create_engine

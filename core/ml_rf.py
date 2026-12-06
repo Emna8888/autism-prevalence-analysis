@@ -125,7 +125,7 @@ def evaluate(df, measure, params=None):
         dummy = DummyRegressor(strategy="median").fit(X.iloc[train_idx], y.iloc[train_idx])
         base[test_idx] = dummy.predict(X.iloc[test_idx])
         pi = permutation_importance(model, X.iloc[test_idx], y.iloc[test_idx],
-                                    scoring="neg_mean_absolute_error", n_repeats=5,
+                                    scoring="neg_mean_absolute_error", n_repeats=3,
                                     random_state=p["random_state"])
         importances.append(pi.importances_mean)
 
