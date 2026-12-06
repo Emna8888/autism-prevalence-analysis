@@ -1,155 +1,109 @@
-
+"""Page OLAP : cube atoti sur le Data Warehouse (roll-up, drill-down, slice, dice, pivot)."""
 import streamlit as st
-import pandas as pd
-import plotly.express as px
-from core.data_loader import load_dw_data
-st.set_page_config(page_title="OLAP Analysis", layout="wide")
-st.title("🔎 OLAP — Analyse multidimensionnelle")
 
-df = load_dw_data()
+from core import olap
+from core.db_connection import get_engine
 
-YEAR = "Year Published"
-COUNTRY = "Country"
-METHOD = "Case Identification Method"
-PREVALENCE = "ASD Prevalence Estimate per 1,000"
+st.set_page_config(page_title="OLAP", page_icon="🧊", layout="wide")
+st.title("🧊 Analyse OLAP")
+st.write("Cube atoti construit sur le Data Warehouse : choisissez une ou plusieurs mesures, "
+         "naviguez dans les hiérarchies (roll-up / drill-down) et filtrez les données (slice / dice).")
 
-# Préparation des données
-df[YEAR] = pd.to_numeric(df[YEAR], errors="coerce")
-df[PREVALENCE] = pd.to_numeric(df[PREVALENCE], errors="coerce")
 
-st.markdown("""
-Explore les études selon plusieurs dimensions :
-- **Slice** : sélectionner une année.
-- **Dice** : combiner plusieurs filtres.
-- **Drill-down** : détailler les résultats par pays ou méthode.
-""")
+@st.cache_resource(show_spinner="Construction du cube OLAP (atoti)…")
+def get_cube():
+    return olap.build_cube(get_engine())
 
-st.sidebar.header("Filtres OLAP")
 
-years = sorted(df[YEAR].dropna().astype(int).unique().tolist())
-countries = sorted(df[COUNTRY].dropna().unique().tolist())
-methods = sorted(df[METHOD].dropna().unique().tolist())
+top_left, top_right = st.columns([4, 1])
+with top_right:
+    if st.button("🔄 Recharger le cube"):
+        try:
+            olap.close(get_cube()[0])
+        except Exception:
+            pass
+        get_cube.clear()
+        st.rerun()
 
-selected_years = st.sidebar.multiselect(
-    "Années de publication",
-    options=years,
-    default=[]
-)
+try:
+    session, cube = get_cube()
+except ValueError as e:
+    st.warning(str(e))
+    st.stop()
+except Exception as e:
+    st.error(f"Impossible de démarrer le cube atoti : {e}. Atoti a besoin d'une connexion Internet "
+             "(vérification de licence) et d'une horloge système correcte.")
+    st.stop()
 
-selected_countries = st.sidebar.multiselect(
-    "Pays",
-    options=countries,
-    default=[]
-)
+# ------------------------------------------------------------ 1. mesures et niveaux
+st.subheader("1. Mesures et niveaux de dimension")
+measures = st.multiselect("Mesures", list(olap.MEASURE_LABELS), default=["contributors.COUNT", "Mean prevalence"],
+                          format_func=lambda k: olap.MEASURE_LABELS[k])
+if not measures:
+    st.info("Choisissez au moins une mesure.")
+    st.stop()
 
-selected_methods = st.sidebar.multiselect(
-    "Méthodes d'identification",
-    options=methods,
-    default=[]
-)
+row_h = st.selectbox("Hiérarchie en lignes", list(olap.HIERARCHIES), format_func=lambda h: olap.HIERARCHY_LABELS[h])
 
-filtered = df.copy()
+state_key = f"olap_depth_{row_h}"
+depth = st.session_state.get(state_key, 1)
+b1, b2, b3 = st.columns([1, 1, 4])
+if b1.button("⬆️ Roll-up"):
+    depth = olap.roll_up(row_h, depth)
+if b2.button("⬇️ Drill-down"):
+    depth = olap.drill_down(row_h, depth)
+st.session_state[state_key] = depth
+rows = olap.level_names(row_h, depth)
+b3.write("**Niveaux affichés :** " + " → ".join(olap.LEVEL_LABELS[x] for x in rows))
 
-if selected_years:
-    filtered = filtered[filtered[YEAR].isin(selected_years)]
+col_options = [None] + [lvls[0] for h, lvls in olap.HIERARCHIES.items() if h != row_h]
+col_level = st.selectbox("Dimension en colonnes (tableau croisé)", col_options,
+                         format_func=lambda x: "Aucune" if x is None else olap.LEVEL_LABELS[x])
 
-if selected_countries:
-    filtered = filtered[filtered[COUNTRY].isin(selected_countries)]
+# ------------------------------------------------------------ 2. slice et dice
+st.subheader("2. Filtres : slice et dice")
+all_levels = [lvl for lvls in olap.HIERARCHIES.values() for lvl in lvls]
+c1, c2 = st.columns(2)
+slice_, dice_ = {}, {}
+with c1:
+    st.markdown("**Slice** : fixer une seule valeur")
+    slice_level = st.selectbox("Niveau du slice", [None] + all_levels, key="slice_level",
+                               format_func=lambda x: "Aucun" if x is None else olap.LEVEL_LABELS[x])
+    if slice_level:
+        value = st.selectbox("Valeur", olap.members(cube, slice_level), key="slice_value")
+        slice_ = {slice_level: value}
+with c2:
+    st.markdown("**Dice** : garder plusieurs valeurs")
+    dice_level = st.selectbox("Niveau du dice", [None] + all_levels, key="dice_level",
+                              format_func=lambda x: "Aucun" if x is None else olap.LEVEL_LABELS[x])
+    if dice_level:
+        values = st.multiselect("Valeurs", olap.members(cube, dice_level), key="dice_values")
+        if values:
+            dice_ = {dice_level: values}
 
-if selected_methods:
-    filtered = filtered[filtered[METHOD].isin(selected_methods)]
+# ------------------------------------------------------------ 3. résultat
+st.subheader("3. Tableau croisé")
+steps = [f"lignes : {' → '.join(olap.LEVEL_LABELS[x] for x in rows)}"]
+if col_level:
+    steps.append(f"colonnes : {olap.LEVEL_LABELS[col_level]}")
+if slice_:
+    steps.append("slice : " + ", ".join(f"{olap.LEVEL_LABELS[k]} = {v}" for k, v in slice_.items()))
+if dice_:
+    steps.append("dice : " + ", ".join(f"{olap.LEVEL_LABELS[k]} ∈ {len(v)} valeur(s)" for k, v in dice_.items()))
+st.caption(" | ".join(steps))
 
-st.subheader("Résultats de l'exploration")
+try:
+    result = olap.query(cube, measures, rows, [col_level] if col_level else None, slice_, dice_)
+except Exception as e:
+    st.error(f"La requête OLAP a échoué : {e}")
+    st.stop()
 
-col1, col2, col3 = st.columns(3)
-
-col1.metric("Études sélectionnées", len(filtered))
-col2.metric("Pays représentés", filtered[COUNTRY].nunique())
-col3.metric(
-    "Prévalence moyenne estimée / 1 000",
-    (
-        f"{filtered[PREVALENCE].mean():.2f}"
-        if filtered[PREVALENCE].notna().any()
-        else "N/A"
-    )
-)
-
-st.divider()
-
-# Slice : analyse d'une année
-st.subheader("1. Slice — Analyse d'une année")
-
-if years:
-    slice_year = st.selectbox("Choisir une année", years)
-
-    slice_df = df[df[YEAR] == slice_year]
-
-    st.write(f"Nombre d'études publiées en {slice_year} : {len(slice_df)}")
-
-    st.dataframe(
-        slice_df[[COUNTRY, YEAR, METHOD, PREVALENCE, "Title"]],
-        use_container_width=True,
-        hide_index=True
-    )
+if result.empty:
+    st.info("Aucune donnée pour cette combinaison de filtres.")
 else:
-    st.info("Aucune année disponible.")
+    st.dataframe(result.round(2))
+    st.download_button("⬇️ Exporter en CSV", result.round(2).to_csv().encode("utf-8-sig"),
+                       file_name="olap_resultat.csv", mime="text/csv")
 
-st.divider()
-
-# Dice : croiser les dimensions
-st.subheader("2. Dice — Comparaison selon les filtres")
-
-if not filtered.empty:
-    dice_df = (
-        filtered.groupby(COUNTRY, as_index=False)
-        .agg(
-            Nombre_etudes=(PREVALENCE, "count"),
-            Prevalence_moyenne=(PREVALENCE, "mean")
-        )
-        .sort_values("Prevalence_moyenne", ascending=False)
-    )
-
-    fig_dice = px.bar(
-        dice_df,
-        x=COUNTRY,
-        y="Prevalence_moyenne",
-        hover_data=["Nombre_etudes"],
-        title="Prévalence moyenne estimée par pays",
-        labels={
-            COUNTRY: "Pays",
-            "Prevalence_moyenne": "Estimation moyenne / 1 000",
-            "Nombre_etudes": "Nombre d'estimations disponibles"
-        }
-    )
-
-    st.plotly_chart(fig_dice, use_container_width=True)
-else:
-    st.warning("Aucune étude ne correspond aux filtres sélectionnés.")
-
-st.divider()
-
-# Drill-down : détail par méthode
-st.subheader("3. Drill-down — Détail par méthode")
-
-if not filtered.empty:
-    drill_df = (
-        filtered.groupby([COUNTRY, METHOD], dropna=False)
-        .agg(
-            Nombre_etudes=(PREVALENCE, "count"),
-            Prevalence_moyenne=(PREVALENCE, "mean")
-        )
-        .reset_index()
-    )
-
-    drill_df[METHOD] = drill_df[METHOD].fillna("Non renseignée")
-
-    st.dataframe(
-        drill_df.sort_values("Nombre_etudes", ascending=False),
-        use_container_width=True,
-        hide_index=True
-    )
-
-st.caption(
-    "Les résultats décrivent les études sélectionnées. "
-    "Ils ne constituent pas automatiquement une estimation mondiale."
-)
+st.caption("La prévalence n'est pas additive : la « prévalence globale » est recalculée comme "
+           "cas ÷ personnes examinées × 1 000, et la « prévalence moyenne » est la moyenne des études.")
