@@ -2,11 +2,11 @@
 
 ## 1. Présentation du projet
 
-Ce projet universitaire, réalisé dans le cadre du module LE&BI en 3ème année LNBI à l'Institut Supérieur de Gestion de Tunis (ISG Tunis), vise à analyser les estimations de prévalence des troubles du spectre de l'autisme (TSA), à partir d'études scientifiques.
+Ce projet vise à analyser les estimations de prévalence des troubles du spectre de l'autisme (TSA), à partir d'études scientifiques.
 
 Le projet met en œuvre une architecture décisionnelle combinant un processus ETL, un Data Warehouse relationnel, une application interactive et des méthodes d'analyse de données.
 
-**Équipe :** Amina et Emna.
+**Équipe :** Amina Ben Amor et Emna Ghannem.
 
 ## 2. Objectifs
 
