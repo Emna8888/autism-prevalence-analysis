@@ -6,7 +6,7 @@ import pandas as pd
 import streamlit as st
 
 from core.db_connection import get_engine, test_connection
-from core.etl import run_etl
+from core.etl import get_history, run_etl
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT / "data"
@@ -107,4 +107,15 @@ if run:
 if "etl_report" in st.session_state:
     st.subheader("Résultat de la dernière exécution")
     st.caption(f"Terminée le {st.session_state['etl_report'].get('finished_at', '')}")
-    show_report(st.session_state["etl_report"])
+    show_report(st.session_state["etl_report"]) 
+
+# ---------------------------------------------------------------- historique
+st.subheader("Historique des exécutions")
+history = get_history(get_engine()) if connected else pd.DataFrame()
+if history.empty:
+    st.info("Aucune exécution enregistrée pour le moment.")
+else:
+    st.dataframe(history.rename(columns={
+        "started_at": "Date", "status": "Statut", "duration_s": "Durée (s)",
+        "studies_loaded": "Études chargées", "skipped_rows": "Lignes ignorées",
+        "warnings": "Avertissements", "sources": "Sources"}), hide_index=True)
