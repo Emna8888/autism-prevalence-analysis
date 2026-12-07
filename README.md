@@ -142,6 +142,5 @@ Les estimations de prévalence ne sont pas directement additives. Pour les compa
 
 Une observation atypique constitue un signal à examiner et ne prouve pas, à elle seule, qu'une étude contient une erreur.
 
-## 12. État du projet
 
-Le développement de l'application Streamlit et de ses pages principales est en cours. Le charg
+
